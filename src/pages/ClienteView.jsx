@@ -71,6 +71,7 @@ export default function ClienteView() {
         const nuevaOrden = {
             clienteId: usuarioId || 'desconocido',
             clienteNombre,
+            clienteEmail: accounts[0]?.username || '',
             direccion,
             descripcion,
             descripcionProblema: descripcion,
