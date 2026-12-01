@@ -4,7 +4,8 @@ import { catalogApi, workOrdersApi } from '../services/api';
 import AlertaMensaje from '../components/AlertaMensaje';
 import TarjetaMetrica from '../components/TarjetaMetrica';
 import ModuloAuditoria from '../components/ModuloAuditoria';
-import { Wrench, PlusCircle, RefreshCw, Layers, Edit2, Check, X, Activity, CheckCircle2, AlertOctagon, Clock, ShieldCheck } from 'lucide-react';
+import ModuloReportesAdmin from '../components/ModuloReportesAdmin';
+import { Wrench, PlusCircle, RefreshCw, Layers, Edit2, Check, X, Activity, CheckCircle2, AlertOctagon, Clock, ShieldCheck, BarChart2 } from 'lucide-react';
 
 export default function AdminView() {
     const { instance } = useMsal();
@@ -164,6 +165,16 @@ export default function AdminView() {
                     }`}
                 >
                     <ShieldCheck size={18} /> Auditoría y Trazabilidad 
+                </button>
+                <button
+                    onClick={() => setSeccionActiva('reportes')}
+                    className={`pb-3 text-sm font-mono font-bold flex items-center gap-2 border-b-2 transition-all ${
+                        seccionActiva === 'reportes'
+                            ? 'border-slate-900 text-slate-900'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <BarChart2 size={18} /> Métricas y Eventos
                 </button>
             </div>
 
@@ -347,6 +358,10 @@ export default function AdminView() {
 
             {seccionActiva === 'auditoria' && (
                 <ModuloAuditoria ordenes={ordenes} />
+            )}
+
+            {seccionActiva === 'reportes' && (
+                <ModuloReportesAdmin />
             )}
         </div>
     );

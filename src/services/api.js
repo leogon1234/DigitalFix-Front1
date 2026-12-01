@@ -132,3 +132,16 @@ export const reportsApi = {
     }
 };
 
+//consultas de historial de auditoria
+export const auditApi = {
+    getAll: (msalInstance) => apiFetch(msalInstance, "/api/audit"),
+    getByOrder: (msalInstance, ordenId) => apiFetch(msalInstance, `/api/audit/order/${ordenId}`),
+    getByActor: (msalInstance, email) => apiFetch(msalInstance, `/api/audit/actor?email=${encodeURIComponent(email)}`),
+};
+
+//consultas de indicadores y servicio
+export const reportApi = {
+    getKpis: (msalInstance, range = "last24h") => apiFetch(msalInstance, `/api/report/kpis?range=${range}`),
+    getTopServices: (msalInstance, range = "last7d") => apiFetch(msalInstance, `/api/report/top-services?range=${range}`),
+};
+
