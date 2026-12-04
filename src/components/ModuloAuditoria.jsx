@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Filter, Activity, Calendar, UserCheck } from 'lucide-react';
 import { reportsApi } from '../services/api';
+
+const POR_PAGINA = 10;
 
 export default function ModuloAuditoria({ ordenes = [] }) {
     const [filtroUsuario, setFiltroUsuario] = useState('');
     const [filtroEvento, setFiltroEvento] = useState('TODOS');
     const [filtroFecha, setFiltroFecha] = useState('');
+    const [pagina, setPagina] = useState(1);
 
 //envia los datos de la orden seleccionada al microservicio de notificaciones
     const solicitarReporteAdmin = async (orden) => {
@@ -31,6 +34,15 @@ export default function ModuloAuditoria({ ordenes = [] }) {
 
         return coincideUsuario && coincideEvento && coincideFecha;
     });
+
+    const totalPaginas = Math.max(1, Math.ceil(ordenesAuditadas.length / POR_PAGINA));
+
+    useEffect(() => {
+        setPagina(1);
+    }, [filtroUsuario, filtroEvento, filtroFecha, ordenes.length]);
+
+    const inicio = (pagina - 1) * POR_PAGINA;
+    const ordenesPagina = ordenesAuditadas.slice(inicio, inicio + POR_PAGINA);
 
     return (
         <div className="flex flex-col gap-6">
@@ -81,6 +93,7 @@ export default function ModuloAuditoria({ ordenes = [] }) {
             </div>
 
             <div className="bg-white rounded-[10px] shadow-xs border border-slate-300 overflow-hidden">
+                <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 text-xs uppercase font-mono font-semibold">
                         <tr>
@@ -102,7 +115,7 @@ export default function ModuloAuditoria({ ordenes = [] }) {
                                 </td>
                             </tr>
                         ) : (
-                            ordenesAuditadas.map((orden) => (
+                            ordenesPagina.map((orden) => (
                                 <tr key={orden.id} className="hover:bg-slate-50 transition-colors">
                                     <td className="p-3 font-mono font-bold text-black">#{orden.id}</td>
                                     <td className="p-3 font-mono font-semibold text-black uppercase tracking-wider text-xs">
@@ -126,15 +139,28 @@ export default function ModuloAuditoria({ ordenes = [] }) {
                                         ${orden.total != null ? orden.total : 0}
                                     </td>
                                     <td className="p-3 text-center">
-                                        <button
-                                            onClick={() => solicitarReporteAdmin(orden)}
-                                            className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white text-xs rounded border border-slate-600 transition-colors flex items-center gap-1 mx-auto font-mono" >Generar Reporte PDF </button>
+                                        <button  onClick={() => solicitarReporteAdmin(orden)} className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white text-xs rounded border border-slate-600 transition-colors flex items-center gap-1 mx-auto font-mono" >Generar Reporte PDF </button>
                                     </td>
                                 </tr>
                             ))
                         )}
                     </tbody>
                 </table>
+                </div>
+
+                {totalPaginas > 1 && (
+                    <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs font-mono text-slate-700">
+                        <span>Pagina {pagina} de {totalPaginas}</span>
+                        <div className="flex gap-2">
+                            <button  onClick={() => setPagina((p) => Math.max(1, p - 1))}    disabled={pagina === 1} className="px-3 py-1 rounded-[10px] border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
+                                Anterior
+                            </button>
+                            <button onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))} disabled={pagina === totalPaginas} className="px-3 py-1 rounded-[10px] border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
+                                Siguiente
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

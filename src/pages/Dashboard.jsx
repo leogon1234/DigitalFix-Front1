@@ -6,6 +6,7 @@ import { useAccount, useMsal } from '@azure/msal-react';
 import AdminView from './AdminView';
 import SupervisorView from './SupervisorView';
 import ClienteView from './ClienteView';
+import AuditorView from './AuditorView';
 import { CatalogList } from '../components/CatalogList';
 import { getBackendRoles } from '../services/api';
 import { Loader2 } from 'lucide-react';
@@ -33,6 +34,8 @@ export default function Dashboard() {
         DefaultView = AdminView;
     } else if (roles.includes("Supervisor")) {
         DefaultView = SupervisorView;
+    } else if (roles.includes("Auditor")) {
+        DefaultView = AuditorView;
     }
 
     return (

@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom';
 import { workOrdersApi, catalogApi } from '../services/api';
 import AlertaMensaje from '../components/AlertaMensaje';
 import TarjetaOrdenSupervisor from '../components/TarjetaOrdenSupervisor';
+import Paginacion from '../components/Paginacion';
 import { Users, RefreshCw, BookOpen } from 'lucide-react';
+
+const POR_PAGINA = 9;
 
 export default function SupervisorView() {
     const { instance } = useMsal();
@@ -13,6 +16,8 @@ export default function SupervisorView() {
     const [cargando, setCargando] = useState(false);
     const [mensaje, setMensaje] = useState({ text: '', type: '' });
     const [filtroActivo, setFiltroActivo] = useState('TODAS');
+    const [busqueda, setBusqueda] = useState('');
+    const [pagina, setPagina] = useState(1);
 
     const cargarTodo = async () => {
         try {
@@ -71,7 +76,7 @@ export default function SupervisorView() {
         }
 
         try {
-            await workOrdersApi.updateStatus(instance, ordenId, 'ASIGNADA', tecnico);
+            await workOrdersApi.updateStatus(instance, ordenId, 'ASIGNADA', tecnico, repuesto.precio || 0);
 
             const repuestoActualizado = {
                 ...repuesto,
@@ -92,15 +97,30 @@ export default function SupervisorView() {
 
     const ordenesFiltradas = ordenes.filter((orden) => {
         const estado = (orden.estado || '').replace('Ó', 'O');
-        if (filtroActivo === 'PENDIENTES') return estado === 'CREADA';
-        if (filtroActivo === 'EN_TERRENO') {
-            return ['ASIGNADA', 'EN_DESPLAZAMIENTO', 'EN_EJECUCION'].includes(estado);
-        }
-        if (filtroActivo === 'FINALIZADAS') {
-            return ['CERRADA', 'CANCELADA'].includes(estado);
-        }
-        return true;
+        let coincideTab = true;
+        if (filtroActivo === 'PENDIENTES') coincideTab = estado === 'CREADA';
+        else if (filtroActivo === 'EN_TERRENO') coincideTab = ['ASIGNADA', 'EN_DESPLAZAMIENTO', 'EN_EJECUCION'].includes(estado);
+        else if (filtroActivo === 'FINALIZADAS') coincideTab = ['CERRADA', 'CANCELADA'].includes(estado);
+
+        if (!coincideTab) return false;
+        const q = busqueda.trim().toLowerCase();
+        if (!q) return true;
+        return (
+            String(orden.id || '').includes(q) ||
+            (orden.clienteNombre || '').toLowerCase().includes(q) ||
+            (orden.tecnicoAsignado || '').toLowerCase().includes(q) ||
+            (orden.direccion || '').toLowerCase().includes(q)
+        );
     });
+
+    const totalPaginas = Math.max(1, Math.ceil(ordenesFiltradas.length / POR_PAGINA));
+
+    useEffect(() => {
+        setPagina(1);
+    }, [filtroActivo, busqueda, ordenes.length]);
+
+    const inicio = (pagina - 1) * POR_PAGINA;
+    const ordenesPagina = ordenesFiltradas.slice(inicio, inicio + POR_PAGINA);
 
     const conteoPendientes = ordenes.filter(o => (o.estado || '') === 'CREADA').length;
     const conteoEnTerreno = ordenes.filter(o => ['ASIGNADA', 'EN_DESPLAZAMIENTO', 'EN_EJECUCION', 'EN_EJECUCIÓN'].includes(o.estado || '')).length;
@@ -119,16 +139,14 @@ export default function SupervisorView() {
                 <div className="flex items-center gap-2 self-start sm:self-auto">
                     <Link
                         to="/catalog"
-                        className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 font-mono px-3 py-1.5 rounded-[10px] border border-slate-300 hover:bg-slate-50 transition-all"
-                    >
+                        className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 font-mono px-3 py-1.5 rounded-[10px] border border-slate-300 hover:bg-slate-50 transition-all" >
                         <BookOpen size={13} />
                         Catálogo Técnico
                     </Link>
                     <button
                         onClick={cargarTodo}
                         disabled={cargando}
-                        className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 font-mono px-3 py-1.5 rounded-[10px] border border-slate-300 hover:bg-slate-50 transition-all"
-                    >
+                        className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 font-mono px-3 py-1.5 rounded-[10px] border border-slate-300 hover:bg-slate-50 transition-all">
                         <RefreshCw size={13} className={cargando ? 'animate-spin' : ''} />
                         Actualizar Lista
                     </button>
@@ -137,26 +155,20 @@ export default function SupervisorView() {
 
             <AlertaMensaje mensaje={mensaje} className="mb-6" />
 
-            <div className="flex flex-wrap gap-2 mb-6">
-                {[
-                    { id: 'TODAS', label: `Todas (${ordenes.length})` },
-                    { id: 'PENDIENTES', label: `Por Asignar (${conteoPendientes})` },
-                    { id: 'EN_TERRENO', label: `En Terreno (${conteoEnTerreno})` },
-                    { id: 'FINALIZADAS', label: `Historial (${conteoFinalizadas})` }
-                ].map((tab) => (
-                    <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setFiltroActivo(tab.id)}
-                        className={`px-3 py-1.5 text-xs font-mono font-medium rounded-[10px] border transition-colors ${
-                            filtroActivo === tab.id
-                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                        }`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                <div className="flex flex-wrap gap-2">
+                    {[
+                        { id: 'TODAS', label: `Todas (${ordenes.length})` },
+                        { id: 'PENDIENTES', label: `Por Asignar (${conteoPendientes})` },
+                        { id: 'EN_TERRENO', label: `En Terreno (${conteoEnTerreno})` },
+                        { id: 'FINALIZADAS', label: `Historial (${conteoFinalizadas})` }
+                    ].map((tab) => (
+                        <button key={tab.id}  type="button"        onClick={() => setFiltroActivo(tab.id)} className={`px-3 py-1.5 text-xs font-mono font-medium rounded-[10px] border transition-colors ${ filtroActivo === tab.id? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}>
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+                <input  type="text" placeholder="Buscar orden, cliente, tecnico o direccion..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className="border border-slate-300 rounded-[10px] px-3 py-1.5 text-xs font-mono bg-white focus:outline-none focus:ring-1 focus:ring-slate-900 sm:w-72"/>
             </div>
 
             {ordenesFiltradas.length === 0 ? (
@@ -164,17 +176,14 @@ export default function SupervisorView() {
                     No hay órdenes en esta categoría.
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {ordenesFiltradas.map((orden) => (
-                        <TarjetaOrdenSupervisor
-                            key={orden.id}
-                            orden={orden}
-                            repuestos={repuestos}
-                            onAsignar={handleAsignarConStock}
-                            onCambiarEstado={cambiarEstado}
-                        />
-                    ))}
-                </div>
+                <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {ordenesPagina.map((orden) => (
+                            <TarjetaOrdenSupervisor key={orden.id}  orden={orden} repuestos={repuestos} onAsignar={handleAsignarConStock} onCambiarEstado={cambiarEstado}  />
+                        ))}
+                    </div>
+                    <Paginacion pagina={pagina} totalPaginas={totalPaginas} onCambiarPagina={setPagina} />
+                </>
             )}
         </div>
     );

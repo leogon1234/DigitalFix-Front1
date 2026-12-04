@@ -4,6 +4,9 @@ import { useMsal } from '@azure/msal-react';
 import { workOrdersApi } from '../services/api';
 import EtiquetaEstado from '../components/EtiquetaEstado';
 import AlertaMensaje from '../components/AlertaMensaje';
+import Paginacion from '../components/Paginacion';
+
+const POR_PAGINA = 5;
 
 export default function ClienteView() {
     const { instance, accounts } = useMsal();
@@ -14,6 +17,8 @@ export default function ClienteView() {
     const [ordenes, setOrdenes] = useState([]);
     const [cargandoOrdenes, setCargandoOrdenes] = useState(false);
     const [filtro, setFiltro] = useState('activas');
+    const [busqueda, setBusqueda] = useState('');
+    const [pagina, setPagina] = useState(1);
 
     const usuarioId = accounts[0]?.localAccountId || accounts[0]?.username || '';
     const clienteNombre = accounts[0]?.name || accounts[0]?.username || 'Cliente';
@@ -107,7 +112,26 @@ export default function ClienteView() {
     const finalizados = ['CERRADA', 'CANCELADA'];
     const ordenesActivas = ordenes.filter(o => !finalizados.includes((o.estado || '').replace('Ó', 'O')));
     const ordenesFinalizadas = ordenes.filter(o => finalizados.includes((o.estado || '').replace('Ó', 'O')));
-    const ordenesMostradas = filtro === 'activas' ? ordenesActivas : ordenesFinalizadas;
+    const ordenesPorTab = filtro === 'activas' ? ordenesActivas : ordenesFinalizadas;
+
+    const ordenesMostradas = ordenesPorTab.filter((o) => {
+        const q = busqueda.trim().toLowerCase();
+        if (!q) return true;
+        return (
+            String(o.id || '').includes(q) ||
+            (o.direccion || '').toLowerCase().includes(q) ||
+            (o.descripcion || o.descripcionProblema || '').toLowerCase().includes(q)
+        );
+    });
+
+    const totalPaginas = Math.max(1, Math.ceil(ordenesMostradas.length / POR_PAGINA));
+
+    useEffect(() => {
+        setPagina(1);
+    }, [filtro, busqueda, ordenes.length]);
+
+    const inicio = (pagina - 1) * POR_PAGINA;
+    const ordenesPagina = ordenesMostradas.slice(inicio, inicio + POR_PAGINA);
 
     return (
         <div className="p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -169,39 +193,37 @@ export default function ClienteView() {
                     </div>
                     <div className="flex items-center gap-3">
                         <div className="flex border border-slate-300 rounded-xs overflow-hidden text-xs font-mono">
-                            <button
-                                type="button"
-                                onClick={() => setFiltro('activas')}
-                                className={`px-3 py-1.5 transition-colors ${filtro === 'activas' ? 'bg-slate-900 text-white font-bold' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-                            >
+                            <button type="button" onClick={() => setFiltro('activas')} className={`px-3 py-1.5 transition-colors ${filtro === 'activas' ? 'bg-slate-900 text-white font-bold' : 'bg-white text-slate-600 hover:bg-slate-50'}`} >
                                 En curso ({ordenesActivas.length})
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => setFiltro('finalizadas')}
-                                className={`px-3 py-1.5 border-l border-slate-300 transition-colors ${filtro === 'finalizadas' ? 'bg-slate-900 text-white font-bold' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-                            >
+                            <button type="button" onClick={() => setFiltro('finalizadas')} className={`px-3 py-1.5 border-l border-slate-300 transition-colors ${filtro === 'finalizadas' ? 'bg-slate-900 text-white font-bold' : 'bg-white text-slate-600 hover:bg-slate-50'}`} >
                                 Historial ({ordenesFinalizadas.length})
                             </button>
                         </div>
-                        <button 
-                            onClick={cargarOrdenes}
-                            disabled={cargandoOrdenes}
-                            className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 font-mono px-2.5 py-1.5 rounded-xs border border-slate-300 hover:bg-slate-50 transition-all"
-                        >
+                        <button onClick={cargarOrdenes}  disabled={cargandoOrdenes} className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 font-mono px-2.5 py-1.5 rounded-xs border border-slate-300 hover:bg-slate-50 transition-all">
                             <RefreshCw size={12} className={cargandoOrdenes ? 'animate-spin' : ''} />
                             Actualizar
                         </button>
                     </div>
                 </div>
                 
+                <div className="mb-4">
+                    <input
+                        type="text"
+                        placeholder="Buscar por orden, direccion o falla..."
+                        value={busqueda}
+                        onChange={(e) => setBusqueda(e.target.value)}
+                        className="w-full sm:w-80 border border-slate-300 rounded-[10px] px-3 py-1.5 text-xs font-mono bg-white focus:outline-none focus:ring-1 focus:ring-slate-900"/>
+                </div>
+
                 {ordenesMostradas.length === 0 ? (
                     <div className="bg-white rounded-md shadow-sm border border-slate-300 p-8 text-center text-slate-500 text-sm">
                         {filtro === 'activas' ? 'No tienes solicitudes activas en curso.' : 'No hay solicitudes finalizadas en tu historial.'}
                     </div>
                 ) : (
+                    <>
                     <div className="flex flex-col gap-4">
-                        {ordenesMostradas.map((orden) => {
+                        {ordenesPagina.map((orden) => {
                             const estadoNorm = (orden.estado || '').replace('Ó', 'O');
                             const pasoActual = etapas.findIndex(e => e.key === estadoNorm);
                             const esCancelada = orden.estado === 'CANCELADA';
@@ -279,6 +301,8 @@ export default function ClienteView() {
                             );
                         })}
                     </div>
+                    <Paginacion pagina={pagina} totalPaginas={totalPaginas} onCambiarPagina={setPagina} />
+                    </>
                 )}
             </div>
         </div>

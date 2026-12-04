@@ -97,9 +97,9 @@ export const workOrdersApi = {
         body: JSON.stringify(order),
     }),
     
-    updateStatus: (msalInstance, id, status, tecnico) => apiFetch(msalInstance, `/api/workorders/${id}/status`, {
+    updateStatus: (msalInstance, id, status, tecnico, total) => apiFetch(msalInstance, `/api/workorders/${id}/status`, {
         method: "PUT",
-        body: JSON.stringify({ status, tecnico }),
+        body: JSON.stringify({ status, tecnico, ...(total != null ? { total } : {}) }),
     }),
 
     // Solicitud asincrona de reporte PDF
